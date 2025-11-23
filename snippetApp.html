@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DevReview - Code Snippet Manager</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        fontFamily: {
+          'sans': ['Poppins', 'Inter', 'sans-serif'],
+          'mono': ['JetBrains Mono', 'monospace']
+        },
+        extend: {
+          animation: {
+            'swipe-up-in': 'swipeUpIn 0.45s cubic-bezier(.68,-0.55,.27,1.55)',
+            'fade-in': 'fadeIn 0.3s ease-out',
+            'spin-slow': 'spin 6s linear infinite',
+            'float': 'float 3s ease-in-out infinite'
+          },
+          keyframes: {
+            swipeUpIn: {
+              '0%': { transform: 'translateY(60%) scale(0.95)', opacity: '0' },
+              '50%': { transform: 'translateY(-5%) scale(1.05)', opacity: '1' },
+              '100%': { transform: 'translateY(0) scale(1)', opacity: '1' }
+            },
+            fadeIn: {
+              'from': { opacity: '0' },
+              'to': { opacity: '1' }
+            },
+            float: {
+              '0%, 100%': { transform: 'translateY(0)' },
+              '50%': { transform: 'translateY(-10px)' }
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { font-family: 'Poppins', 'Inter', sans-serif; }
+    .code-block { font-family: 'JetBrains Mono', monospace; }
+    .code-line::selection { background-color: rgba(59,130,246,0.3); }
+    .syntax-keyword { color: #3b82f6; font-weight: 600; }
+    .syntax-string { color: #10b981; }
+    .syntax-number { color: #f59e0b; }
+    .syntax-comment { color: #6b7280; font-style: italic; }
+    .syntax-function { color: #8b5cf6; }
+    .syntax-operator { color: #ef4444; }
+    .syntax-class { color: #ec4899; }
+    .dark .syntax-keyword { color: #60a5fa; }
+    .dark .syntax-string { color: #34d399; }
+    .dark .syntax-number { color: #fbbf24; }
+    .dark .syntax-comment { color: #9ca3af; }
+    .dark .syntax-function { color: #a78bfa; }
+    .dark .syntax-operator { color: #f87171; }
+    .dark .syntax-class { color: #f472b6; }
+    .comment-badge {
+      display: inline-block;
+      font-size: 0.8em;
+      padding: 0.15rem 0.7rem;
+      border-radius: 0.5rem;
+      background: linear-gradient(90deg,#06b6d4 60%,#818cf8 100%);
+      color: #fff;
+      white-space: nowrap;
+      box-shadow: 0 1px 6px 0 rgba(36,43,56,0.10);
+      margin-top: 0.15rem;
+      margin-bottom: 0.1rem;
+      position: relative;
+      left: 0;
+      top: 0;
+      opacity: 0.95;
+      pointer-events: none; /* Prevent badge from blocking clicks */
+    }
+    .dark .comment-badge {
+      background: linear-gradient(90deg,#67e8f9 60%,#818cf8 100%);
+      color: #222;
+    }
+    
+    
+    .btn-3d {
+      border-radius: 50%;
+      background: linear-gradient(145deg, #ffffff, #e6e6e6);
+      box-shadow: 5px 5px 15px #d1d1d1, 
+                  -5px -5px 15px #ffffff,
+                  0 8px 25px rgba(0,0,0,0.15);
+      transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+      z-index: 1;
+      animation: float 3s ease-in-out infinite;
+    }
+    .dark .btn-3d {
+      background: linear-gradient(145deg, #2d3748, #1a202c);
+      box-shadow: 5px 5px 15px #1a202c, 
+                  -5px -5px 15px #2d3748,
+                  0 8px 25px rgba(0,0,0,0.4);
+    }
+    .btn-3d:hover {
+      transform: translateY(-5px) scale(1.05);
+      box-shadow: 8px 8px 20px #d1d1d1, 
+                  -8px -8px 20px #ffffff,
+                  0 12px 30px rgba(0,0,0,0.2);
+    }
+    .dark .btn-3d:hover {
+      box-shadow: 8px 8px 20px #1a202c, 
+                  -8px -8px 20px #2d3748,
+                  0 12px 30px rgba(0,0,0,0.5);
+    }
+    .btn-3d:active {
+      transform: translateY(2px) scale(0.98);
+      box-shadow: 2px 2px 8px #d9d9d9, 
+                  -2px -2px 8px #ffffff,
+                  0 4px 10px rgba(0,0,0,0.1);
+    }
+    .dark .btn-3d:active {
+      box-shadow: 2px 2px 8px #1a202c, 
+                  -2px -2px 8px #2d3748,
+                  0 4px 10px rgba(0,0,0,0.3);
+    }
+    .btn-3d::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+      transform: translateX(-100%);
+      transition: 0.6s;
+      z-index: -1;
+    }
+    .btn-3d:hover::after {
+      transform: translateX(100%);
+    }
+    .action-btn {
+      width: 80px;
+      height: 36px;
+      border-radius: 30px;
+      background: linear-gradient(145deg, #ffffff, #e6e6e6);
+      box-shadow: 5px 5px 10px #d1d1d1, 
+                  -5px -5px 10px #ffffff,
+                  0 4px 15px rgba(0,0,0,0.1);
+      transition: all 0.3s ease;
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+    }
+    .dark .action-btn {
+      background: linear-gradient(145deg, #2d3748, #1a202c);
+      box-shadow: 5px 5px 10px #1a202c, 
+                  -5px -5px 10px #2d3748,
+                  0 4px 15px rgba(0,0,0,0.3);
+    }
+    .action-btn:hover {
+      transform: translateY(-5px) scale(1.05);
+      box-shadow: 8px 8px 15px #d1d1d1, 
+                  -8px -8px 15px #ffffff,
+                  0 8px 25px rgba(0,0,0,0.15);
+    }
+    .dark .action-btn:hover {
+      box-shadow: 8px 8px 15px #1a202c, 
+                  -8px -8px 15px #2d3748,
+                  0 8px 25px rgba(0,0,0,0.4);
+    }
+    .action-btn:active {
+      transform: translateY(2px) scale(0.98);
+      box-shadow: 2px 2px 5px #d9d9d9, 
+                  -2px -2px 5px #ffffff,
+                  0 2px 5px rgba(0,0,0,0.1);
+    }
+    .action-btn::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(45deg, transparent, rgba(255,255,255,0.3), transparent);
+      transform: translateX(-100%);
+      transition: 0.6s;
+      z-index: -1;
+    }
+    .action-btn:hover::after {
+      transform: translateX(100%);
+    }
+    .action-btn-inner {
+      display: flex;
+      gap: 20px;
+      padding: 0 15px;
+    }
+    .action-btn i {
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+    .action-btn:hover .fa-pen {
+      color: #3b82f6;
+      transform: scale(1.2);
+    }
+    .action-btn:hover .fa-trash {
+      color: #ef4444;
+      transform: scale(1.2);
+    }
+    .btn-gradient {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6) !important;
+      color: white !important;
+    }
+    .dark .btn-gradient {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6) !important;
+    }
+    
+    .code-line {
+      display: table-row;
+    }
+    .code-line-container {
+      display: table;
+      min-width: 100%;
+      width: max-content;
+      min-height: 1.2em;
+      white-space: pre;
+      overflow-x: visible;
+      padding: 0.1rem 0.25rem;
+      transition: background-color 0.2s;
+    }
+    .code-line-container:hover {
+      background-color: rgba(59, 130, 246, 0.1);
+    }
+    .dark .code-line-container:hover {
+      background-color: rgba(31, 41, 55, 0.5);
+    }
+    .code-line-container:empty {
+      min-height: 1.2em;
+      display: table;
+    }
+    .code-content {
+      line-height: 1.25;
+      display: table-cell;
+    }
+    
+    .floating-button-container {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      z-index: 50;
+    }
+    .token {
+      display: inline;
+    }
+    .code-container {
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .code-container::-webkit-scrollbar {
+      height: 6px;
+    }
+    .code-container::-webkit-scrollbar-track {
+      background: rgba(0,0,0,0.05);
+      border-radius: 3px;
+    }
+    .code-container::-webkit-scrollbar-thumb {
+      background: #888;
+      border-radius: 3px;
+    }
+    .code-container::-webkit-scrollbar-thumb:hover {
+      background: #555;
+    }
+    .code-block-wrapper {
+      overflow-x: auto;
+      border-radius: 0.5rem;
+    }
+    .code-block-wrapper {
+      scrollbar-width: thin;
+      scrollbar-color: #888 rgba(0,0,0,0.05);
+    }
+    .code-content {
+      white-space: pre;
+    }
+    .snippet-card {
+      margin: 0 0.25rem 1rem;
+    }
+    /* Code block container */
+    .code-block-container {
+      padding: 0.25rem;
+    }
+    /* Left-align code snippets */
+    .code-snippet {
+      text-align: left;
+      padding-left: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 text-gray-800 dark:text-gray-200 transition-colors duration-300">
+  <!-- Header -->
+  <header class="fixed top-0 left-0 right-0 bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg shadow-lg z-40 transition-colors duration-300">
+    <div class="flex items-center justify-between p-4">
+      <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">DevReview</h1>
+      <div class="flex items-center space-x-4">
+        <div class="theme-toggle-container relative w-14 h-14 flex items-center justify-center">
+          <button id="themeToggle" aria-label="Toggle Theme"
+            class="btn-3d w-12 h-12 flex items-center justify-center">
+            <div class="theme-toggle-inner absolute inset-0 rounded-full flex items-center justify-center overflow-hidden">
+              <div class="absolute inset-0 bg-gradient-to-br from-yellow-300 to-orange-400 dark:from-blue-400 dark:to-purple-500 transition-opacity duration-500 opacity-100 dark:opacity-0"></div>
+              <i class="fas fa-sun text-yellow-300 text-xl absolute transition-all duration-500 scale-100 dark:scale-0"></i>
+              <i class="fas fa-moon text-blue-200 text-xl absolute transition-all duration-500 scale-0 dark:scale-100"></i>
+            </div>
+          </button>
+          <div class="absolute -inset-2 rounded-full bg-gradient-to-r from-blue-500 to-purple-600 opacity-20 dark:opacity-30 animate-spin-slow"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+  
+  <main class="pt-28 pb-24 px-4 max-w-4xl mx-auto">
+    <div class="mb-8 text-center">
+      <h2 class="text-3xl font-bold mb-2">Code Snippet Manager</h2>
+      <p class="text-gray-500 dark:text-gray-400">Your personalized app to save code snippets with highlighted comments on single tap</p>
+    </div>
+    <div id="snippetsList" class="space-y-6"></div>
+  </main>
+  
+  <!-- Floating Add Snippet Button -->
+  <div class="floating-button-container">
+    <button id="addSnippetBtn" class="btn-3d btn-gradient w-16 h-16 flex items-center justify-center text-white z-30 group">
+      <i class="fas fa-plus text-2xl transition-transform duration-300 group-hover:rotate-90"></i>
+    </button>
+  </div>
+  
+  <!-- Edit Snippet Modal -->
+  <div id="snippetModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40 hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 w-[95vw] max-w-lg">
+      <h3 class="text-lg font-bold mb-4" id="snippetModalTitle">Add Snippet</h3>
+      <input id="snippetTitleInput" type="text" placeholder="Title" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 mb-4 bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-400 outline-none">
+      <select id="snippetLangInput" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 mb-4 bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-400 outline-none">
+        <option value="javascript">JavaScript</option>
+        <option value="python" selected>Python</option>
+        <option value="cpp">C++</option>
+        <option value="java">Java</option>
+        <option value="html">HTML</option>
+        <option value="css">CSS</option>
+      </select>
+      <textarea id="snippetCodeInput" rows="7" placeholder="Paste code here, use // for comments" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 mb-4 bg-gray-50 dark:bg-gray-800 font-mono focus:ring-2 focus:ring-blue-400 outline-none">def format_code(lines):
+    """Formats code lines with line numbers for display."""
+    formatted = []
+    for i, line in enumerate(lines):
+        # Strip any trailing whitespace
+        stripped_line = line.rstrip()
+        
+        # Format line with line number
+        formatted_line = f"{i+1:3d} || {stripped_line}"
+        formatted.append(formatted_line)
+    
+    return "\n".join(formatted)</textarea>
+      <div class="flex justify-end space-x-2">
+        <button id="cancelSnippetModal" class="px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 transition">Cancel</button>
+        <button id="saveSnippetModal" class="px-4 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition">Save</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Edit Comment Modal -->
+  <div id="commentModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40 hidden">
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-xl p-6 w-[90vw] max-w-xs">
+      <h3 class="text-lg font-bold mb-4">Edit Comment</h3>
+      <input id="commentInput" type="text" maxlength="80" class="w-full rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 mb-4 bg-gray-50 dark:bg-gray-800 focus:ring-2 focus:ring-blue-400 outline-none">
+      <div class="flex justify-end space-x-2">
+        <button id="cancelCommentModal" class="px-4 py-2 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 transition">Cancel</button>
+        <button id="saveCommentModal" class="px-4 py-2 rounded-lg bg-blue-500 text-white hover:bg-blue-600 transition">Save</button>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    // --- Theme Toggle ---
+    function setTheme(mode) {
+      if (mode === 'dark') {
+        document.documentElement.classList.add('dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+      }
+      localStorage.setItem('theme', mode);
+    }
+
+    function updateThemeToggle(isDark) {
+      const sunIcon = document.querySelector('.theme-toggle-inner .fa-sun');
+      const moonIcon = document.querySelector('.theme-toggle-inner .fa-moon');
+      const gradient = document.querySelector('.theme-toggle-inner > div');
+      
+      if (isDark) {
+        sunIcon.classList.remove('scale-100');
+        sunIcon.classList.add('scale-0');
+        moonIcon.classList.remove('scale-0');
+        moonIcon.classList.add('scale-100');
+        gradient.classList.remove('opacity-100');
+        gradient.classList.add('opacity-0');
+      } else {
+        sunIcon.classList.remove('scale-0');
+        sunIcon.classList.add('scale-100');
+        moonIcon.classList.remove('scale-100');
+        moonIcon.classList.add('scale-0');
+        gradient.classList.remove('opacity-0');
+        gradient.classList.add('opacity-100');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      const themeToggle = document.getElementById('themeToggle');
+      
+      // Initialize theme
+      const storedTheme = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      
+      if (storedTheme === 'dark' || (!storedTheme && prefersDark)) {
+        setTheme('dark');
+        updateThemeToggle(true);
+      } else {
+        setTheme('light');
+        updateThemeToggle(false);
+      }
+      
+      // Add toggle event
+      themeToggle.addEventListener('click', function() {
+        const isDark = document.documentElement.classList.contains('dark');
+        setTheme(isDark ? 'light' : 'dark');
+        updateThemeToggle(!isDark);
+      });
+    });
+
+    // --- Data Management ---
+    const snippetsKey = 'devreview_snippets_v10';
+    let snippets = JSON.parse(localStorage.getItem(snippetsKey)) || [
+      {
+        id: 1,
+        title: "Code Highlight Function",
+        language: "javascript",
+        code: [
+          { text: "function highlightLine(lineElement) {", comment: "Function to highlight code line" },
+          { text: "  // Remove existing highlights", comment: "Comment about existing highlights" },
+          { text: "  document.querySelectorAll('.code-line').forEach(line => {", comment: "Select all code lines" },
+          { text: "    line.classList.remove('highlighted');", comment: "Remove highlight class" },
+          { text: "  });", comment: "" },
+          { text: "", comment: "" },
+          { text: "  // Add highlight to selected line", comment: "Comment about adding highlight" },
+          { text: "  lineElement.classList.add('highlighted');", comment: "Add highlight class" },
+          { text: "}", comment: "" }
+        ],
+        updated: new Date().toLocaleString()
+      },
+      {
+        id: 2,
+        title: "Python Format Function",
+        language: "python",
+        code: [
+          { text: "def format_code(lines):", comment: "Formats code with line numbers" },
+          { text: "    \"\"\"Formats code lines with line numbers for display.\"\"\"", comment: "Docstring" },
+          { text: "    formatted = []", comment: "Initialize empty list" },
+          { text: "    for i, line in enumerate(lines):", comment: "Loop through lines" },
+          { text: "        # Strip any trailing whitespace", comment: "Comment about whitespace" },
+          { text: "        stripped_line = line.rstrip()", comment: "Remove trailing whitespace" },
+          { text: "        ", comment: "" },
+          { text: "        # Format line with line number", comment: "Comment about formatting" },
+          { text: "        formatted_line = f\"{i+1:3d} || {stripped_line}\"", comment: "Create formatted line" },
+          { text: "        formatted.append(formatted_line)", comment: "Add to list" },
+          { text: "    ", comment: "" },
+          { text: "    return \"\\n\".join(formatted)", comment: "Return formatted output" }
+        ],
+        updated: new Date().toLocaleString()
+      }
+    ];
+    
+    function saveSnippets() {
+      localStorage.setItem(snippetsKey, JSON.stringify(snippets));
+    }
+
+    // --- New Syntax Highlighting System ---
+    function tokenizeCode(line, lang) {
+      const tokens = [];
+      let current = line;
+      
+      // Handle empty lines
+      if (current.trim() === '') {
+        return [{ type: 'text', content: line }];
+      }
+      
+      // JavaScript/TypeScript
+      if (lang === 'javascript' || lang === 'js') {
+        // Comments
+        if (current.startsWith('//')) {
+          tokens.push({ type: 'comment', content: current });
+          return tokens;
+        }
+        
+        // Strings
+        const stringRegex = /(['"`])(.*?)(\1)/;
+        const stringMatch = current.match(stringRegex);
+        if (stringMatch) {
+          const before = current.substring(0, stringMatch.index);
+          const stringContent = stringMatch[0];
+          const after = current.substring(stringMatch.index + stringContent.length);
+          
+          if (before) tokens.push(...tokenizeCode(before, lang));
+          tokens.push({ type: 'string', content: stringContent });
+          if (after) tokens.push(...tokenizeCode(after, lang));
+          return tokens;
+        }
+        
+        // Keywords with word boundaries to prevent partial matches
+        const keywords = ['function', 'const', 'let', 'var', 'if', 'else', 'return', 
+                          'for', 'while', 'switch', 'case', 'break', 'new', 'class',
+                          'import', 'from', 'export', 'default', 'async', 'await',
+                          'try', 'catch', 'throw'];
+        
+        // Find first keyword match using word boundaries
+        let keywordFound = false;
+        for (const keyword of keywords) {
+          const keywordRegex = new RegExp(`\\b${keyword}\\b`);
+          if (keywordRegex.test(current)) {
+            const parts = current.split(keywordRegex);
+            if (parts[0]) tokens.push({ type: 'text', content: parts[0] });
+            tokens.push({ type: 'keyword', content: keyword });
+            if (parts[1]) tokens.push(...tokenizeCode(parts[1], lang));
+            keywordFound = true;
+            break;
+          }
+        }
+        if (keywordFound) return tokens;
+        
+        // Functions
+        const functionRegex = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/;
+        const functionMatch = current.match(functionRegex);
+        if (functionMatch) {
+          const funcName = functionMatch[1];
+          const before = current.substring(0, functionMatch.index);
+          const after = current.substring(functionMatch.index + funcName.length);
+          
+          if (before) tokens.push(...tokenizeCode(before, lang));
+          tokens.push({ type: 'function', content: funcName });
+          tokens.push({ type: 'text', content: '(' });
+          if (after) tokens.push(...tokenizeCode(after, lang));
+          return tokens;
+        }
+        
+        // Numbers
+        const numberRegex = /(\d+)/;
+        const numberMatch = current.match(numberRegex);
+        if (numberMatch) {
+          const number = numberMatch[1];
+          const before = current.substring(0, numberMatch.index);
+          const after = current.substring(numberMatch.index + number.length);
+          
+          if (before) tokens.push(...tokenizeCode(before, lang));
+          tokens.push({ type: 'number', content: number });
+          if (after) tokens.push(...tokenizeCode(after, lang));
+          return tokens;
+        }
+      }
+      
+      // Python
+      if (lang === 'python') {
+        // Comments
+        if (current.startsWith('#')) {
+          tokens.push({ type: 'comment', content: current });
+          return tokens;
+        }
+        
+        // Strings
+        const stringRegex = /(['"])(.*?)(\1)/;
+        const stringMatch = current.match(stringRegex);
+        if (stringMatch) {
+          const before = current.substring(0, stringMatch.index);
+          const stringContent = stringMatch[0];
+          const after = current.substring(stringMatch.index + stringContent.length);
+          
+          if (before) tokens.push(...tokenizeCode(before, lang));
+          tokens.push({ type: 'string', content: stringContent });
+          if (after) tokens.push(...tokenizeCode(after, lang));
+          return tokens;
+        }
+        
+        // Keywords with word boundaries to prevent partial matches
+        const keywords = ['def', 'class', 'if', 'elif', 'else', 'for', 'while', 
+                          'try', 'except', 'finally', 'with', 'as', 'import', 
+                          'from', 'return', 'yield', 'pass', 'break', 'continue', 
+                          'lambda', 'and', 'or', 'not', 'in', 'is', 'None', 
+                          'True', 'False', 'append', 'strip', 'join', 'enumerate'];
+        
+        // Find first keyword match using word boundaries
+        let keywordFound = false;
+        for (const keyword of keywords) {
+          const keywordRegex = new RegExp(`\\b${keyword}\\b`);
+          if (keywordRegex.test(current)) {
+            const parts = current.split(keywordRegex);
+            if (parts[0]) tokens.push({ type: 'text', content: parts[0] });
+            tokens.push({ type: 'keyword', content: keyword });
+            if (parts[1]) tokens.push(...tokenizeCode(parts[1], lang));
+            keywordFound = true;
+            break;
+          }
+        }
+        if (keywordFound) return tokens;
+        
+        // Functions
+        const functionRegex = /([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/;
+        const functionMatch = current.match(functionRegex);
+        if (functionMatch) {
+          const funcName = functionMatch[1];
+          const before = current.substring(0, functionMatch.index);
+          const after = current.substring(functionMatch.index + funcName.length);
+          
+          if (before) tokens.push(...tokenizeCode(before, lang));
+          tokens.push({ type: 'function', content: funcName });
+          tokens.push({ type: 'text', content: '(' });
+          if (after) tokens.push(...tokenizeCode(after, lang));
+          return tokens;
+        }
+      }
+      
+      // Default - just return as text
+      tokens.push({ type: 'text', content: current });
+      return tokens;
+    }
+
+    function syntaxHighlight(line, lang) {
+      const tokens = tokenizeCode(line, lang);
+      return tokens.map(token => {
+        if (token.type === 'text') return token.content;
+        return `<span class="syntax-${token.type}">${token.content}</span>`;
+      }).join('');
+    }
+
+    // --- Render Snippets ---
+    const snippetsList = document.getElementById('snippetsList');
+    function renderSnippets() {
+      snippetsList.innerHTML = '';
+      snippets.forEach(snippet => {
+        const card = document.createElement('div');
+        card.className = "snippet-card bg-white dark:bg-gray-800 rounded-2xl shadow-lg hover:shadow-xl transition-shadow duration-300 animate-fade-in mb-4";
+        card.setAttribute('data-id', snippet.id);
+
+        const codeLines = snippet.code.map((line, idx) => {
+          // Get highlighted code
+          const highlightedCode = syntaxHighlight(line.text, snippet.language);
+          
+          // Create line HTML
+          let lineHtml = `<div class="code-line" data-line="${idx}" data-snippet="${snippet.id}">
+            <div class="code-line-container">
+              <div class="code-content code-snippet">${highlightedCode || '&nbsp;'}</div>`;
+          
+          // Add comment badge if exists
+          if (line.comment) {
+            lineHtml += `<div class="comment-badge">${line.comment}</div>`;
+          }
+          
+          lineHtml += `</div></div>`;
+          return lineHtml;
+        }).join('');
+        
+        card.innerHTML = `
+          <div class="flex items-center justify-between p-4 border-b border-gray-100 dark:border-gray-700">
+            <div>
+              <h3 class="text-lg font-bold text-gray-800 dark:text-white">${snippet.title}</h3>
+              <span class="text-xs text-gray-500">${snippet.updated}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="text-xs font-medium bg-gradient-to-r from-blue-500 to-purple-600 text-white px-3 py-1 rounded-full">${snippet.language}</span>
+              <div class="action-btn-container">
+                <div class="action-btn">
+                  <div class="action-btn-inner">
+                    <button class="snippet-edit-btn" data-id="${snippet.id}">
+                      <i class="fas fa-pen"></i>
+                    </button>
+                    <button class="snippet-delete-btn" data-id="${snippet.id}">
+                      <i class="fas fa-trash"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="code-block bg-gray-50 dark:bg-gray-900 rounded-lg m-1">
+            <div class="font-mono text-sm code-block-container" style="overflow-x: auto; padding-left: 0;">
+              <div class="code-block-wrapper">
+                ${codeLines}
+              </div>
+            </div>
+          </div>
+        `;
+        snippetsList.appendChild(card);
+      });
+    }
+
+    // --- Add/Edit/Delete Snippet Logic ---
+    const snippetModal = document.getElementById('snippetModal');
+    const snippetModalTitle = document.getElementById('snippetModalTitle');
+    const snippetTitleInput = document.getElementById('snippetTitleInput');
+    const snippetLangInput = document.getElementById('snippetLangInput');
+    const snippetCodeInput = document.getElementById('snippetCodeInput');
+    let editingSnippetId = null;
+
+    document.getElementById('addSnippetBtn').onclick = function() {
+      snippetModalTitle.textContent = "Add Snippet";
+      snippetTitleInput.value = '';
+      snippetLangInput.value = 'javascript';
+      snippetCodeInput.value = '';
+      editingSnippetId = null;
+      snippetModal.classList.remove('hidden');
+    };
+    
+    document.getElementById('cancelSnippetModal').onclick = function() {
+      snippetModal.classList.add('hidden');
+    };
+    
+    document.getElementById('saveSnippetModal').onclick = function() {
+      const title = snippetTitleInput.value.trim();
+      const language = snippetLangInput.value;
+      const codeRaw = snippetCodeInput.value;
+      if (!title || !codeRaw) return;
+      
+      // Split code and extract comments
+      const code = codeRaw.split('\n').map(line => {
+        // Handle both // and # comments
+        let text = line;
+        let comment = "";
+        
+        if (line.includes("//")) {
+          const parts = line.split("//");
+          text = parts[0].trimEnd();
+          comment = parts.slice(1).join("//").trim();
+        } else if (line.includes("#")) {
+          const parts = line.split("#");
+          text = parts[0].trimEnd();
+          comment = parts.slice(1).join("#").trim();
+        }
+        
+        return { text, comment };
+      });
+      
+      const updated = new Date().toLocaleString();
+      if (editingSnippetId) {
+        snippets = snippets.map(s => s.id === editingSnippetId ? {...s, title, language, code, updated} : s);
+      } else {
+        snippets.push({ id: Date.now(), title, language, code, updated });
+      }
+      saveSnippets();
+      renderSnippets();
+      snippetModal.classList.add('hidden');
+      addSnippetEventListeners();
+    };
+
+    // Edit/Delete button logic
+    function addSnippetEventListeners() {
+      document.querySelectorAll('.snippet-edit-btn').forEach(btn => {
+        btn.onclick = function(e) {
+          const id = Number(btn.dataset.id);
+          const snippet = snippets.find(s => s.id === id);
+          editingSnippetId = id;
+          snippetModalTitle.textContent = "Edit Snippet";
+          snippetTitleInput.value = snippet.title;
+          snippetLangInput.value = snippet.language;
+          
+          // Reconstruct code with comments
+          snippetCodeInput.value = snippet.code.map(l => {
+            if (l.comment) {
+              return l.text + (snippet.language === 'python' ? ' # ' : ' // ') + l.comment;
+            }
+            return l.text;
+          }).join('\n');
+          
+          snippetModal.classList.remove('hidden');
+        };
+      });
+      
+      document.querySelectorAll('.snippet-delete-btn').forEach(btn => {
+        btn.onclick = function(e) {
+          const id = Number(btn.dataset.id);
+          if (confirm('Delete this snippet?')) {
+            snippets = snippets.filter(s => s.id !== id);
+            saveSnippets();
+            renderSnippets();
+            addSnippetEventListeners();
+          }
+        };
+      });
+    }
+
+    // --- Edit Comment Modal Logic ---
+    const commentModal = document.getElementById('commentModal');
+    const commentInput = document.getElementById('commentInput');
+    let editingCommentSnippetId = null, editingCommentLineIdx = null;
+    
+    // Event delegation for line clicks
+    document.getElementById('snippetsList').addEventListener('click', function(e) {
+      // Find the closest code-line-container
+      const container = e.target.closest('.code-line-container');
+      if (!container) return;
+      
+      // Don't trigger if clicking on badge
+      if (e.target.closest('.comment-badge')) return;
+      
+      // Find the code-line parent
+      const line = container.parentElement;
+      const snippetId = Number(line.getAttribute('data-snippet'));
+      const lineIdx = Number(line.getAttribute('data-line'));
+      
+      openCommentModal(snippetId, lineIdx);
+    });
+    
+    function openCommentModal(snippetId, lineIdx) {
+      editingCommentSnippetId = snippetId;
+      editingCommentLineIdx = lineIdx;
+      const snippet = snippets.find(s => s.id === snippetId);
+      commentInput.value = snippet.code[lineIdx].comment || '';
+      commentModal.classList.remove('hidden');
+    }
+    
+    document.getElementById('cancelCommentModal').onclick = function() {
+      commentModal.classList.add('hidden');
+    };
+    
+    document.getElementById('saveCommentModal').onclick = function() {
+      const snippet = snippets.find(s => s.id === editingCommentSnippetId);
+      snippet.code[editingCommentLineIdx].comment = commentInput.value;
+      snippet.updated = new Date().toLocaleString();
+      saveSnippets();
+      renderSnippets();
+      addSnippetEventListeners();
+      commentModal.classList.add('hidden');
+    };
+
+    // --- Initial Render ---
+    renderSnippets();
+    addSnippetEventListeners();
+  </script>
+</body>
+</html>
